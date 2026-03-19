@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rockwell — Brown Line</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700;900&display=swap');
+
+  :root {
+    --brown: #62361B;
+    --brown-light: #8B5A3C;
+    --amber: #F5A623;
+    --amber-dim: #9B6A18;
+    --cream: #F2EDE4;
+    --ink: #1A1208;
+    --rail: #3A2810;
+    --dim: #6B5640;
+    --green: #4CAF50;
+    --red: #E53935;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--ink);
+    color: var(--cream);
+    font-family: 'Barlow Condensed', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  /* Subtle noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.6;
+  }
+
+  /* ── Setup Screen ── */
+  #setup-screen {
+    position: fixed;
+    inset: 0;
+    background: var(--ink);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    z-index: 100;
+    padding: 40px;
+  }
+
+  #setup-screen h1 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 900;
+    font-size: clamp(28px, 5vw, 48px);
+    letter-spacing: 0.08em;
+    color: var(--amber);
+    text-transform: uppercase;
+  }
+
+  #setup-screen p {
+    color: var(--dim);
+    font-size: 16px;
+    font-weight: 300;
+    max-width: 460px;
+    text-align: center;
+    line-height: 1.6;
+  }
+
+  #setup-screen a {
+    color: var(--amber);
+    text-decoration: none;
+  }
+
+  .api-input-row {
+    display: flex;
+    gap: 0;
+    width: 100%;
+    max-width: 480px;
+  }
+
+  #api-key-input {
+    flex: 1;
+    background: var(--rail);
+    border: 1px solid var(--brown-light);
+    border-right: none;
+    color: var(--cream);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 15px;
+    padding: 12px 16px;
+    outline: none;
+    border-radius: 4px 0 0 4px;
+    letter-spacing: 0.05em;
+  }
+
+  #api-key-input::placeholder { color: var(--dim); }
+  #api-key-input:focus { border-color: var(--amber); }
+
+  #start-btn {
+    background: var(--brown);
+    border: 1px solid var(--brown-light);
+    color: var(--amber);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 12px 24px;
+    cursor: pointer;
+    border-radius: 0 4px 4px 0;
+    transition: background 0.2s;
+    white-space: nowrap;
+  }
+  #start-btn:hover { background: var(--brown-light); }
+
+  #setup-error {
+    color: var(--red);
+    font-size: 14px;
+    min-height: 20px;
+    font-weight: 400;
+  }
+
+  /* ── Main Display ── */
+  #display {
+    display: none;
+    width: 100%;
+    max-width: 900px;
+    padding: 24px 28px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    border-bottom: 2px solid var(--brown);
+    padding-bottom: 12px;
+  }
+
+  .station-name {
+    font-weight: 900;
+    font-size: clamp(36px, 8vw, 72px);
+    letter-spacing: -0.01em;
+    line-height: 1;
+    color: var(--cream);
+    text-transform: uppercase;
+  }
+
+  .line-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--brown);
+    border-radius: 4px;
+    padding: 6px 14px;
+    margin-bottom: 4px;
+  }
+
+  .line-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--amber);
+    flex-shrink: 0;
+  }
+
+  .line-label {
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--amber);
+  }
+
+  .header-right {
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+
+  .direction-tag {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+
+  .clock {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: clamp(22px, 4vw, 36px);
+    color: var(--amber);
+    letter-spacing: 0.05em;
+  }
+
+  /* Arrivals Table */
+  .arrivals-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+  }
+
+  .arrivals-table th {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--dim);
+    padding: 6px 12px 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--rail);
+  }
+
+  .arrivals-table th:last-child { text-align: right; }
+
+  .arrival-row {
+    border-bottom: 1px solid var(--rail);
+    animation: rowFadeIn 0.4s ease both;
+  }
+
+  @keyframes rowFadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .arrival-row td {
+    padding: 14px 12px;
+    vertical-align: middle;
+  }
+
+  .run-num {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    color: var(--dim);
+    width: 60px;
+  }
+
+  .dest {
+    font-weight: 600;
+    font-size: clamp(18px, 3vw, 26px);
+    letter-spacing: 0.02em;
+    color: var(--cream);
+  }
+
+  .status-cell {
+    width: 100px;
+    text-align: center;
+  }
+
+  .status-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 3px;
+  }
+
+  .status-scheduled { color: var(--dim); }
+  .status-due       { background: var(--amber); color: var(--ink); }
+  .status-delayed   { background: var(--red); color: white; }
+
+  .eta-cell {
+    text-align: right;
+    width: 120px;
+  }
+
+  .eta-mins {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: clamp(26px, 5vw, 42px);
+    font-weight: 400;
+    color: var(--amber);
+    line-height: 1;
+  }
+
+  .eta-mins.due {
+    color: var(--green);
+    animation: pulse 1s ease-in-out infinite alternate;
+  }
+
+  @keyframes pulse {
+    from { opacity: 1; }
+    to   { opacity: 0.5; }
+  }
+
+  .eta-unit {
+    font-size: 12px;
+    color: var(--dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    display: block;
+    text-align: right;
+    margin-top: 2px;
+  }
+
+  /* Footer */
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid var(--rail);
+  }
+
+  .update-status {
+    font-size: 12px;
+    color: var(--dim);
+    font-family: 'Share Tech Mono', monospace;
+    letter-spacing: 0.05em;
+  }
+
+  .status-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    margin-right: 6px;
+    animation: blink 2s ease infinite;
+  }
+
+  .status-dot.error { background: var(--red); animation: none; }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .refresh-btn {
+    background: none;
+    border: 1px solid var(--rail);
+    color: var(--dim);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.2s;
+  }
+  .refresh-btn:hover { border-color: var(--amber); color: var(--amber); }
+
+  /* Empty / Error states */
+  .state-message {
+    padding: 40px 12px;
+    text-align: center;
+    color: var(--dim);
+    font-size: 18px;
+    font-weight: 300;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .spinner {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--rail);
+    border-top-color: var(--amber);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    vertical-align: middle;
+    margin-right: 10px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- ── Setup Screen ── -->
+<div id="setup-screen">
+  <h1>CTA Train Tracker</h1>
+  <p>Enter your CTA Train Tracker API key to get started.<br>
+  Don't have one? <a href="https://www.transitchicago.com/developers/traintrackerapply.aspx" target="_blank">Register here</a> — it's free.</p>
+  <div class="api-input-row">
+    <input id="api-key-input" type="text" placeholder="Your API key..." autocomplete="off" spellcheck="false">
+    <button id="start-btn" onclick="startDisplay()">Go</button>
+  </div>
+  <div id="setup-error"></div>
+</div>
+
+<!-- ── Main Display ── -->
+<div id="display">
+  <div class="header">
+    <div>
+      <div class="line-badge">
+        <div class="line-dot"></div>
+        <span class="line-label">Brown Line</span>
+      </div>
+      <div class="station-name">Rockwell</div>
+    </div>
+    <div class="header-right">
+      <div class="direction-tag">→ Loop-bound</div>
+      <div class="clock" id="clock">--:--:--</div>
+    </div>
+  </div>
+
+  <table class="arrivals-table">
+    <thead>
+      <tr>
+        <th>Run</th>
+        <th>Destination</th>
+        <th class="status-cell">Status</th>
+        <th>Arrives</th>
+      </tr>
+    </thead>
+    <tbody id="arrivals-body">
+      <tr><td colspan="4" class="state-message"><span class="spinner"></span>Loading…</td></tr>
+    </tbody>
+  </table>
+
+  <div class="footer">
+    <div class="update-status">
+      <span class="status-dot" id="status-dot"></span>
+      <span id="update-label">Connecting…</span>
+    </div>
+    <button class="refresh-btn" onclick="fetchArrivals()">↻ Refresh</button>
+  </div>
+</div>
+
+<script>
+  // ── Config ──────────────────────────────────────────────────
+  // Rockwell Brown Line, Loop-bound (southbound) stop
+  const STOP_ID  = '30238';
+  const ROUTE    = 'Brn';
+  const REFRESH_MS = 30000; // 30 seconds
+
+  let apiKey = '';
+  let refreshTimer = null;
+
+  // ── Clock ────────────────────────────────────────────────────
+  function updateClock() {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2, '0');
+    const m = String(now.getMinutes()).padStart(2, '0');
+    const s = String(now.getSeconds()).padStart(2, '0');
+    document.getElementById('clock').textContent = `${h}:${m}:${s}`;
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ── Setup ─────────────────────────────────────────────────────
+  document.getElementById('api-key-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') startDisplay();
+  });
+
+  function startDisplay() {
+    const val = document.getElementById('api-key-input').value.trim();
+    if (!val) {
+      document.getElementById('setup-error').textContent = 'Please enter an API key.';
+      return;
+    }
+    apiKey = val;
+    document.getElementById('setup-screen').style.display = 'none';
+    document.getElementById('display').style.display = 'block';
+    fetchArrivals();
+    refreshTimer = setInterval(fetchArrivals, REFRESH_MS);
+  }
+
+  // ── Fetch Arrivals ────────────────────────────────────────────
+  async function fetchArrivals() {
+    const dot   = document.getElementById('status-dot');
+    const label = document.getElementById('update-label');
+    const body  = document.getElementById('arrivals-body');
+
+    try {
+      const url = `https://lapi.transitchicago.com/api/1.0/ttarrivals.aspx?key=${apiKey}&stpid=${STOP_ID}&rt=${ROUTE}&outputType=JSON`;
+      const res  = await fetch(url);
+      const data = await res.json();
+
+      const ctatt = data?.ctatt;
+      if (!ctatt) throw new Error('Unexpected response');
+
+      const errCd = ctatt.errCd?.[0];
+      if (errCd && errCd !== '0') {
+        throw new Error(ctatt.errNm?.[0] || 'API error');
+      }
+
+      const etas = ctatt.eta || [];
+      renderArrivals(etas);
+
+      dot.className = 'status-dot';
+      const now = new Date();
+      label.textContent = `Updated ${now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'})}`;
+
+    } catch (err) {
+      dot.className = 'status-dot error';
+      label.textContent = `Error: ${err.message}`;
+      body.innerHTML = `<tr><td colspan="4" class="state-message">Could not load arrivals</td></tr>`;
+    }
+  }
+
+  // ── Render ────────────────────────────────────────────────────
+  function renderArrivals(etas) {
+    const body = document.getElementById('arrivals-body');
+
+    if (!etas.length) {
+      body.innerHTML = `<tr><td colspan="4" class="state-message">No trains scheduled</td></tr>`;
+      return;
+    }
+
+    const now = new Date();
+
+    const rows = etas.slice(0, 6).map((eta, i) => {
+      const arrT   = new Date(eta.arrT[0].replace(' ', 'T'));
+      const diffMs = arrT - now;
+      const diffMin = Math.round(diffMs / 60000);
+
+      const isApp     = eta.isApp?.[0] === '1';
+      const isSch     = eta.isSch?.[0] === '1';
+      const isDly     = eta.isDly?.[0] === '1';
+      const dest      = eta.destNm?.[0] || 'Loop';
+      const runNum    = eta.rn?.[0] || '—';
+
+      let statusHtml, etaHtml;
+
+      if (isDly) {
+        statusHtml = `<span class="status-badge status-delayed">Delayed</span>`;
+      } else if (isApp || diffMin <= 1) {
+        statusHtml = `<span class="status-badge status-due">Due</span>`;
+      } else if (isSch) {
+        statusHtml = `<span class="status-badge status-scheduled">Sched</span>`;
+      } else {
+        statusHtml = '';
+      }
+
+      if (isApp || diffMin <= 1) {
+        etaHtml = `<div class="eta-mins due">Due</div>`;
+      } else {
+        etaHtml = `<div class="eta-mins">${diffMin}</div><span class="eta-unit">min</span>`;
+      }
+
+      return `
+        <tr class="arrival-row" style="animation-delay:${i * 0.05}s">
+          <td class="run-num">#${runNum}</td>
+          <td class="dest">${dest}</td>
+          <td class="status-cell">${statusHtml}</td>
+          <td class="eta-cell">${etaHtml}</td>
+        </tr>`;
+    }).join('');
+
+    body.innerHTML = rows;
+  }
+</script>
+</body>
+</html>
